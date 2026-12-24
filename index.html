@@ -74,7 +74,56 @@ document.onfullscreenchange=()=>wide.textContent=document.fullscreenElement?'退
 const tell=t=>{info.textContent=t;tip.textContent=t}
 window.addEventListener('unhandledrejection',e=>{if(!document.querySelector('#status').hidden)showLoadError67(e.reason)})
 let timer=setTimeout(()=>{if(!document.querySelector('#status').hidden)retry.hidden=false},18000)
+// 手机端单独控制画布采样和碰撞步长，保留原模型碰撞树。
+function installMobilePhysics(e){
+ const world=e.collisionWorld,p=e.player
+ if(!world.bvh||!world.colliderMesh||!world.triangleCount)throw Error('碰撞数据未就绪，请重新加载')
+ let level=2
+ function resolution(){
+ const area=Math.max(1,e.container.clientWidth*e.container.clientHeight)
+ e.renderer.setPixelRatio(Math.min(devicePixelRatio,level,Math.sqrt(3100000/area)))
+ }
+ resolution()
+ window.addEventListener('resize',resolution)
+ const move=e.updatePlayer.bind(e),cam=e.updateCamera.bind(e)
+ e.updatePlayer=dt=>{
+ if(!e.collisionWorld.bvh)return
+ let fly=e.moveMode==='fly',speed=e.stick?(e.stick.run?13.5:6.4):0
+ if(fly){
+ const start=p.position.clone()
+ move(dt)
+ const delta=p.position.clone().sub(start)
+ const n=Math.max(1,Math.ceil(delta.length()/.13))
+ delta.multiplyScalar(1/n)
+ p.position.copy(start)
+ for(let k=0;k<n;k++){
+ p.position.add(delta)
+ world.depentrateCapsule(p.position,p.radius,p.height)
+ }
+ e.avatar.group.position.copy(p.position)
+ return
+ }
+ const n=Math.max(1,Math.ceil(dt*Math.max(speed,Math.abs(p.velocity.y)+1)/.125))
+ for(let i=0;i<n;i++)move(dt/n)
+ }
+ e.updateCamera=()=>{
+ cam()
+ if(e.cameraMode!=='third'||!world.bvh)return
+ const eye=p.position.clone();eye.y+=1.48
+ const point=e.camera.position,dir=point.clone().sub(eye),len=dir.length()
+ if(len<.001)return
+ dir.normalize()
+ world.raycaster.set(eye,dir)
+ const hit=world.bvh.raycastFirst(world.raycaster.ray,2)
+ if(hit&&hit.distance<len+.2){
+ point.copy(eye).addScaledVector(dir,Math.max(.015,hit.distance-.2))
+ e.camera.lookAt(eye)
+ }
+ }
+ return ()=>{level=level===2?3:level===3?1.25:2;resolution();return level===3?'超清':level===2?'高清':'流畅'}
+}
 window.mobileWalk=(e,sel)=>{
+const quality=installMobilePhysics(e)
 const by=id=>document.getElementById(id),c=e.renderer.domElement
 const paths={
  jump:'M15 4a1.5 1.5 0 1 0 0-.1M5 11l4-4 5 1 5-6M13 8l-3 6 6-1 3 5M10 14l-3 5-5 2',
@@ -89,7 +138,7 @@ const paths={
  pin:'M12 22S4 14 4 10a8 8 0 1 1 16 0q0 4-8 12M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'}
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'
 const ui=document.createElement('div');ui.id='hud'
-ui.innerHTML='<div id="poi">'+icon('pin')+'<b id="where"></b><span></span></div><div id="bar"><button id="prefs" aria-label="设置">'+icon('tune')+'</button><button id="hideUI" aria-label="隐藏界面">'+icon('eye')+'</button><button id="expand" aria-label="全屏">'+icon('expand')+'</button></div><div id="menu" hidden><button id="view">切换视角</button><button id="lights">建筑暖灯</button><button id="home">回到广场</button></div><div id="joy"><i></i></div><div id="ring">'+Object.entries({jump:'跳跃',fly:'飞行',use:'交互',face:'表情',down:'下降'}).map(([k,t])=>'<button id="'+k+'" aria-label="'+t+'">'+icon(k)+'<span>'+t+'</span></button>').join('')+'</div><div id="emotes" hidden><button data-act="wave">挥手</button><button data-act="shiqi">打卡</button><button data-act="none">收起动作</button></div><div id="note" hidden></div>'
+ui.innerHTML='<div id="poi">'+icon('pin')+'<b id="where"></b><span></span></div><div id="bar"><button id="prefs" aria-label="设置">'+icon('tune')+'</button><button id="hideUI" aria-label="隐藏界面">'+icon('eye')+'</button><button id="expand" aria-label="全屏">'+icon('expand')+'</button></div><div id="menu" hidden><button id="quality">高清</button><button id="view">切换视角</button><button id="lights">建筑暖灯</button><button id="home">回到广场</button></div><div id="joy"><i></i></div><div id="ring">'+Object.entries({jump:'跳跃',fly:'飞行',use:'交互',face:'表情',down:'下降'}).map(([k,t])=>'<button id="'+k+'" aria-label="'+t+'">'+icon(k)+'<span>'+t+'</span></button>').join('')+'</div><div id="emotes" hidden><button data-act="wave">挥手</button><button data-act="shiqi">打卡</button><button data-act="none">收起动作</button></div><div id="note" hidden></div>'
 document.body.append(ui);by('poi').insertBefore(sel,by('poi').lastChild);by('expand').onclick=wide.onclick
 let toastTimer
 function say(s){by('note').textContent=s;by('note').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>by('note').hidden=true,2300)}
@@ -101,6 +150,7 @@ e.stick=r>6?{x:u,y:-v,speed:Math.min(1,(r-6)/34),run:r>62}:null}
 c.style.touchAction='none'
 let lastTap=0
 by('prefs').onclick=()=>{by('menu').hidden=!by('menu').hidden;by('emotes').hidden=true}
+by('quality').onclick=()=>{by('quality').textContent=quality();say('渲染宽度 '+e.renderer.domElement.width+' 像素')}
 by('view').onclick=()=>{e.toggleCameraMode();by('menu').hidden=true}
 by('lights').onclick=()=>{e.toggleLights();say(e.lightsOn?'已开启暖灯':'已关闭暖灯')}
 by('home').onclick=()=>{sel.selectedIndex=1;sel.dispatchEvent(new Event('change'));by('menu').hidden=true}
