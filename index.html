@@ -75,39 +75,65 @@ const tell=t=>{info.textContent=t;tip.textContent=t}
 window.addEventListener('unhandledrejection',e=>{if(!document.querySelector('#status').hidden)showLoadError67(e.reason)})
 let timer=setTimeout(()=>{if(!document.querySelector('#status').hidden)retry.hidden=false},18000)
 // 手机端单独控制画布采样和碰撞步长，保留原模型碰撞树。
+function mobileTiles(e){
+ const candidates=[]
+ e.buildingRoot.traverse(m=>{if(m.isMesh&&m.geometry.index?.count>75000&&!m.material.transparent&&!m.isSkinnedMesh)candidates.push(m)})
+ for(const m of candidates){
+  let g=m.geometry,idx=g.index.array,pos=g.attributes.position.array
+  if(g.attributes.position.isInterleavedBufferAttribute||g.groups.length||pos.length<3)continue
+  let buckets=new Map()
+  const size=idx.length>500000?29:38
+  for(let k=0;k<idx.length;k+=3){
+   let j=idx[k]*3,key=Math.floor(pos[j]/size)*65536+Math.floor(pos[j+2]/size)
+   let a=buckets.get(key);if(!a){a=[];buckets.set(key,a)}
+   a.push(idx[k],idx[k+1],idx[k+2])
+  }
+  if(buckets.size<2)continue
+  const miniature=[]
+  function chunk(arr){
+   let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
+   for(let i of arr)for(let k=0;k<3;k++){const x=pos[i*3+k];if(x<lo[k])lo[k]=x;if(x>hi[k])hi[k]=x}
+   const geom=new g.constructor()
+   for(const k in g.attributes)geom.setAttribute(k,g.attributes[k])
+   geom.setIndex(arr)
+   geom.boundingSphere=g.boundingSphere.clone()
+   let ctr=geom.boundingSphere.center;ctr.set(...lo).lerp(ctr.clone().fromArray(hi),.5)
+   geom.boundingSphere.radius=Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*.5+.02
+   const part=m.clone(false);part.geometry=geom;part.userData.noCollision=!!m.userData.noCollision
+   m.parent.add(part)
+  }
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  for(let arr of buckets.values()){if(arr.length<1500){for(let z of arr)miniature.push(z)}else chunk(arr)}
+  if(miniature.length)chunk(miniature)
+  m.visible=false
+ }
+}
 function installMobilePhysics(e){
  const world=e.collisionWorld,p=e.player
  if(!world.bvh||!world.colliderMesh||!world.triangleCount)throw Error('碰撞数据未就绪，请重新加载')
- let level=2
+ mobileTiles(e)
+ let level=2,active=false,last=0,prevYaw=e.yaw,prevPitch=e.pitch
  function resolution(){
  const area=Math.max(1,e.container.clientWidth*e.container.clientHeight)
- e.renderer.setPixelRatio(Math.min(devicePixelRatio,level,Math.sqrt(3100000/area)))
+ e.renderer.setPixelRatio(Math.min(devicePixelRatio,active&&level===2?1.5:level,Math.sqrt(3100000/area)))
  }
  resolution()
  window.addEventListener('resize',resolution)
  const move=e.updatePlayer.bind(e),cam=e.updateCamera.bind(e)
  e.updatePlayer=dt=>{
  if(!e.collisionWorld.bvh)return
+ let now=performance.now()
+ if(e.stick||e.yaw!==prevYaw||e.pitch!==prevPitch||e.keys.size||Math.abs(p.velocity.y)>1)last=now
+ prevYaw=e.yaw;prevPitch=e.pitch
+ if(active!==(now-last<600)){active=!active;if(level===2)resolution()}
  let fly=e.moveMode==='fly',speed=e.stick?(e.stick.run?13.5:6.4):0
- if(fly){
- const start=p.position.clone()
- move(dt)
- const delta=p.position.clone().sub(start)
- const n=Math.max(1,Math.ceil(delta.length()/.13))
- delta.multiplyScalar(1/n)
- p.position.copy(start)
- for(let k=0;k<n;k++){
- p.position.add(delta)
- world.depentrateCapsule(p.position,p.radius,p.height)
- }
- e.avatar.group.position.copy(p.position)
- return
- }
+ if(fly){move(dt);return}
  const n=Math.max(1,Math.ceil(dt*Math.max(speed,Math.abs(p.velocity.y)+1)/.125))
  for(let i=0;i<n;i++)move(dt/n)
  }
  e.updateCamera=()=>{
  cam()
+ if(e.moveMode==='fly')return
  if(e.cameraMode!=='third'||!world.bvh)return
  const eye=p.position.clone();eye.y+=1.48
  const point=e.camera.position,dir=point.clone().sub(eye),len=dir.length()
