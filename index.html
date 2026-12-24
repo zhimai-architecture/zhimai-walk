@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>织脉 · 厂区三维漫游</title>
+    <script>
+window.showLoadError67=function(e){
+ if(document.getElementById('loadError67'))return;
+ const d=document.createElement('div');d.id='loadError67';d.style.cssText='position:fixed;top:15%;left:10%;right:10%;z-index:2147483647;background:#183343;color:white;padding:30px;font:17px/1.8 sans-serif';
+ d.textContent='织脉 V67 加载失败，请使用新版浏览器并刷新。'+String(e?.message||e)+' ';
+ const a=document.createElement('button');a.textContent='重新加载厂区';a.onclick=()=>location.reload();d.append(a);document.body.append(d)
+};
+window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')showLoadError67('启动脚本未加载');else if(e.message&&!document.documentElement.dataset.site)showLoadError67(e.message)},true)
+</script>
+<script type="module" crossorigin src="./assets/zhimai-67-roofs-01.js?ui=68"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Cevar4o8.css">
+  <link rel="icon" href="data:,"></head>
+  <body>
+    <div id="root"></div>
+  <style>
+#status,#tools,#pad{position:fixed;z-index:999;font-family:system-ui;color:#fff;touch-action:none}
+#status{inset:0;background:linear-gradient(#12273755,#10202bef),url(./ref_golden_canopy.jpg) center/cover;display:grid;place-content:center;text-align:center;line-height:2.4}
+#status strong{font-size:34px;letter-spacing:5px}#tools{top:12px;left:12px;display:flex;gap:8px}#pad{bottom:24px;left:16px;display:grid;grid-template-columns:repeat(3,46px);gap:3px}
+#tools select,#pad button,#tools button{border:1px solid #ffffff55;background:#193546e8;color:white;font:15px system-ui;padding:8px;border-radius:5px;max-width:52vw;touch-action:none}
+#pad button{height:46px;font-size:21px}#pad button:active{background:#b6502a}
+[hidden]{display:none!important}.app-root>:not(.viewport-container){display:none!important}.viewport-container,canvas{touch-action:none}
+</style>
+<div id="status"><strong>织脉</strong>石煤机老厂区 · 城市漫游<span id="msg">正在进入厂区</span></div>
+<div id="tools" hidden><select aria-label="前往地点"></select><button>操作说明</button></div>
+<div id="pad" hidden><span></span><button data-key="KeyW">↑</button><span></span><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
+<script>
+const info=document.querySelector('#msg'),tool=document.querySelector('#tools'),pad=document.querySelector('#pad')
+window.parkURL=async()=>{
+let res=new Uint8Array(167214412)
+for(let i=0;i<10;i++){
+let a;for(let rep=0;rep<3;rep++)try{let r=await fetch('./park'+i+'.glb');if(r.status!=200)throw Error('下载失败');a=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();break}catch(e){if(rep==2)throw Error('模型分段 '+i+' '+e)}
+res.set(new Uint8Array(a),17000000*i);info.textContent='下载模型 '+(i+1)*10+'%'}
+info.textContent='正在构建场景，请稍候';return res.buffer}
+window.openWalk=e=>{
+document.querySelector('#status').hidden=true;tool.hidden=pad.hidden=false
+let sel=tool.firstElementChild
+e.teleports.forEach((t,i)=>sel.add(new Option(t.name||t.label||('地点 '+(i+1)),i)))
+sel.onchange=()=>{e.teleportTo(e.teleports[+sel.value]);sel.blur()}
+tool.lastElementChild.onclick=()=>alert('拖动场景转动视角，按住方向键移动。电脑也可用 W A S D。左上角选择地点。')
+for(let k of pad.querySelectorAll('button')){k.onpointerdown=t=>{k.setPointerCapture(t.pointerId);e.keys.add(k.dataset.key)};k.onlostpointercapture=k.onpointercancel=k.onpointerup=()=>e.keys.delete(k.dataset.key)}
+let x,y,c=e.renderer.domElement;c.addEventListener('touchstart',t=>{let p=t.changedTouches[0];x=p.clientX;y=p.clientY},{passive:true})
+c.addEventListener('touchmove',t=>{t.preventDefault();let p=t.changedTouches[0];e.yaw-=(p.clientX-x)*.005;e.pitch=Math.max(-1.35,Math.min(1.25,e.pitch-(p.clientY-y)*.005));x=p.clientX;y=p.clientY},{passive:false})
+e.buildingRoot.traverse(t=>{if(/Quarry_Lake$|Waterfall_Foam$/.test(t.name))t.visible=false})
+}
+</script></body>
+</html>
