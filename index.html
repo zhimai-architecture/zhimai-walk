@@ -8,12 +8,12 @@
 window.showLoadError67=function(e){
  if(document.getElementById('loadError67'))return;
  const d=document.createElement('div');d.id='loadError67';d.style.cssText='position:fixed;top:15%;left:10%;right:10%;z-index:2147483647;background:#183343;color:white;padding:30px;font:17px/1.8 sans-serif';
- d.textContent='织脉 V67 加载失败，请使用新版浏览器并刷新。'+String(e?.message||e)+' ';
+ d.textContent='加载失败，请使用新版浏览器并刷新。'+String(e?.message||e)+' ';
  const a=document.createElement('button');a.textContent='重新加载厂区';a.onclick=()=>location.reload();d.append(a);document.body.append(d)
 };
 window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')showLoadError67('启动脚本未加载');else if(e.message&&!document.documentElement.dataset.site)showLoadError67(e.message)},true)
 </script>
-<script type="module" crossorigin src="./assets/zhimai-67-roofs-01.js?ui=68"></script>
+<script type="module" crossorigin src="./assets/zhimai-67-roofs-01.js?ui=72"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-Cevar4o8.css">
   <link rel="icon" href="data:,"></head>
   <body>
@@ -25,19 +25,49 @@ window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')showLoadErro
 #tools select,#pad button,#tools button{border:1px solid #ffffff55;background:#193546e8;color:white;font:15px system-ui;padding:8px;border-radius:5px;max-width:52vw;touch-action:none}
 #pad button{height:46px;font-size:21px}#pad button:active{background:#b6502a}
 [hidden]{display:none!important}.app-root>:not(.viewport-container){display:none!important}.viewport-container,canvas{touch-action:none}
-</style>
-<div id="status"><strong>织脉</strong>石煤机老厂区 · 城市漫游<span id="msg">正在进入厂区</span></div>
+#wide,#retry{position:fixed;right:12px;top:12px;background:#193546ed;color:white;border:1px solid #ffffff77;padding:10px;border-radius:6px;z-index:1001}#retry{top:auto;bottom:20px}
+#turn{display:none}#status{background-color:#183343}
+@media(orientation:portrait) and (pointer:coarse){#turn{display:grid;position:fixed;inset:0;background:#183343;z-index:1002;place-content:center;color:white;text-align:center;line-height:2.3}#turn button{padding:14px;background:#ac4627;color:white;border:none;border-radius:6px;font-size:18px}#turn small{max-width:85vw}}
+</style><div id="turn"><h2>织脉　／　厂区漫游</h2>请将手机横放，开启自动旋转<button>全屏横向体验</button><small id="tip">如未自动切换，请关闭竖屏锁定</small></div><button id="wide">全屏</button><button id="retry" hidden onclick="location.reload()">重新加载</button><script src="./inflate.js"></script>
+<div id="status"><strong>织脉</strong>石煤机老厂区 · 城市漫游<span id="msg">正在启动三维引擎…</span></div>
 <div id="tools" hidden><select aria-label="前往地点"></select><button>操作说明</button></div>
 <div id="pad" hidden><span></span><button data-key="KeyW">↑</button><span></span><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
 <script>
 const info=document.querySelector('#msg'),tool=document.querySelector('#tools'),pad=document.querySelector('#pad')
+
+const wide=document.querySelector('#wide'),retry=document.querySelector('#retry'),tip=document.querySelector('#tip')
+wide.onclick=document.querySelector('#turn button').onclick=async()=>{
+ if(document.fullscreenElement&&innerWidth>innerHeight){await document.exitFullscreen();return}
+ try{await document.documentElement.requestFullscreen()}catch{}
+ try{await screen.orientation.lock('landscape')}catch{tip.textContent='请关闭手机竖屏锁定后横放，或用系统浏览器打开'}
+}
+document.onfullscreenchange=()=>wide.textContent=document.fullscreenElement?'退出全屏':'全屏'
+const tell=t=>{info.textContent=t;tip.textContent=t}
+window.addEventListener('unhandledrejection',e=>{if(!document.querySelector('#status').hidden)showLoadError67(e.reason)})
+let timer=setTimeout(()=>{if(!document.querySelector('#status').hidden)retry.hidden=false},18000)
 window.parkURL=async()=>{
-let res=new Uint8Array(167214412)
-for(let i=0;i<10;i++){
-let a;for(let rep=0;rep<3;rep++)try{let r=await fetch('./park'+i+'.glb');if(r.status!=200)throw Error('下载失败');a=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();break}catch(e){if(rep==2)throw Error('模型分段 '+i+' '+e)}
-res.set(new Uint8Array(a),17000000*i);info.textContent='下载模型 '+(i+1)*10+'%'}
-info.textContent='正在构建场景，请稍候';return res.buffer}
-window.openWalk=e=>{
+let total=10,done=0,next=0,res=new Uint8Array(167214412),sizes=Array(10).fill(0)
+tell('连接原精模 · 0 / 10')
+async function worker(){
+while(next<total){let i=next++
+for(let j=0;j<3;j++){let ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),35000)
+try{let r=await fetch('./park'+i+'.glb',{signal:ctrl.signal});if(!r.ok)throw Error(r.status)
+let bytes
+if(r.body&&r.body.getReader){
+let reader=r.body.getReader(),chunks=[];sizes[i]=0
+while(true){let part=await reader.read();if(part.done)break;chunks.push(part.value);sizes[i]+=part.value.length;clearTimeout(timeout);timeout=setTimeout(()=>ctrl.abort(),35000)
+tell('原精模　'+(sizes.reduce((s,v)=>s+v,0)/1048576).toFixed(1)+' MB　·　'+done+' / 10')}
+bytes=new Uint8Array(await new Blob(chunks).arrayBuffer())
+}else bytes=new Uint8Array(await r.arrayBuffer())
+let data=fflate.gunzipSync(bytes)
+if(data.length!==Math.min(17000000,res.length-i*17000000))throw Error('模型分段不完整')
+res.set(data,17000000*i);tell('原精模　'+(++done)+' / 10');break
+}catch(err){console.error(String(err));if(j==2)throw Error('分段 '+(i+1)+' 下载失败，请换网络重试');tell('重新连接 · 第 '+(i+1)+' 段')}finally{clearTimeout(timeout)}
+}}}
+await Promise.all([worker(),worker()])
+tell('正在构建场景…');await new Promise(r=>setTimeout(r,60))
+return res.buffer}
+window.openWalk=e=>{clearTimeout(timer);retry.hidden=true;tip.textContent="场景已就绪，请横放手机";
 document.querySelector('#status').hidden=true;tool.hidden=pad.hidden=false
 let sel=tool.firstElementChild
 e.teleports.forEach((t,i)=>sel.add(new Option(t.name||t.label||('地点 '+(i+1)),i)))
