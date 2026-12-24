@@ -13,7 +13,7 @@ window.showLoadError67=function(e){
 };
 window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')showLoadError67('启动脚本未加载');else if(e.message&&!document.documentElement.dataset.site)showLoadError67(e.message)},true)
 </script>
-<script type="module" crossorigin src="./assets/zhimai-67-roofs-01.js?ui=80"></script>
+<script type="module" crossorigin src="./assets/zhimai-67-roofs-01.js?ui=85"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-Cevar4o8.css">
   <link rel="icon" href="data:,"><script>if(matchMedia("(pointer:coarse)").matches||/Android|iPhone|iPad/i.test(navigator.userAgent))document.documentElement.classList.add("touch")</script></head>
   <body>
@@ -57,8 +57,8 @@ window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')showLoadErro
 @media(max-height:360px){#ring{transform:scale(.88)}#emotes{bottom:159px}}
 .touch #turn{background:linear-gradient(#0e1c2add,#18232bf2),url(./ref_golden_canopy.jpg) center/cover}
 .touch #turn button{background:#f2d4a1;border-radius:26px;color:#192733;margin:15px}
-</style><div id="turn"><h2>织脉　／　厂区漫游</h2>请将手机横放，开启自动旋转<button>全屏横向体验</button><small id="tip">如未自动切换，请关闭竖屏锁定</small></div><button id="wide">全屏</button><button id="retry" hidden onclick="location.reload()">重新加载</button><script src="./inflate.js"></script>
-<div id="status"><strong>织脉</strong>石煤机老厂区 · 城市漫游<span id="msg">正在启动三维引擎…</span></div>
+</style><div id="turn"><h2>织脉　／　厂区漫游</h2>请将手机横放，开启自动旋转<button>全屏横向体验</button><small id="tip">如未自动切换，请关闭竖屏锁定</small></div><button id="wide">全屏</button><button id="retry" hidden onclick="location.reload()">重新加载</button>
+<div id="status"><strong>织脉</strong>石煤机老厂区 · 城市漫游<span id="msg">正在连接厂区…</span><progress style="width:100%;height:4px;accent-color:#f5c893" value="0" max="100" id="meter"></progress><small id="speed">首次下载后自动缓存</small></div><script src="./speed1/decode.js"></script><script src="./speed1/load.js"></script>
 <div id="tools" hidden><select aria-label="前往地点"></select><button>操作说明</button></div>
 <div id="pad" hidden><span></span><button data-key="KeyW">↑</button><span></span><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
 <script>
@@ -74,28 +74,6 @@ document.onfullscreenchange=()=>wide.textContent=document.fullscreenElement?'退
 const tell=t=>{info.textContent=t;tip.textContent=t}
 window.addEventListener('unhandledrejection',e=>{if(!document.querySelector('#status').hidden)showLoadError67(e.reason)})
 let timer=setTimeout(()=>{if(!document.querySelector('#status').hidden)retry.hidden=false},18000)
-window.parkURL=async()=>{
-let total=10,done=0,next=0,res=new Uint8Array(167214412),sizes=Array(10).fill(0)
-tell('连接原精模 · 0 / 10')
-async function worker(){
-while(next<total){let i=next++
-for(let j=0;j<3;j++){let ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),35000)
-try{let r=await fetch('./park'+i+'.glb',{signal:ctrl.signal});if(!r.ok)throw Error(r.status)
-let bytes
-if(r.body&&r.body.getReader){
-let reader=r.body.getReader(),chunks=[];sizes[i]=0
-while(true){let part=await reader.read();if(part.done)break;chunks.push(part.value);sizes[i]+=part.value.length;clearTimeout(timeout);timeout=setTimeout(()=>ctrl.abort(),35000)
-tell('原精模　'+(sizes.reduce((s,v)=>s+v,0)/1048576).toFixed(1)+' MB　·　'+done+' / 10')}
-bytes=new Uint8Array(await new Blob(chunks).arrayBuffer())
-}else bytes=new Uint8Array(await r.arrayBuffer())
-let data=fflate.gunzipSync(bytes)
-if(data.length!==Math.min(17000000,res.length-i*17000000))throw Error('模型分段不完整')
-res.set(data,17000000*i);tell('原精模　'+(++done)+' / 10');break
-}catch(err){console.error(String(err));if(j==2)throw Error('分段 '+(i+1)+' 下载失败，请换网络重试');tell('重新连接 · 第 '+(i+1)+' 段')}finally{clearTimeout(timeout)}
-}}}
-await Promise.all([worker(),worker()])
-tell('正在构建场景…');await new Promise(r=>setTimeout(r,60))
-return res.buffer}
 window.mobileWalk=(e,sel)=>{
 const by=id=>document.getElementById(id),c=e.renderer.domElement
 const paths={
