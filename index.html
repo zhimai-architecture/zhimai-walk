@@ -198,13 +198,18 @@ by('face').onclick=()=>{if(e.moveMode==='fly')return say('切回步行后可使�
 for(let b of by('emotes').children)b.onclick=()=>{e.setAvatarEmote(b.dataset.act);by('emotes').hidden=true}
 by('use').onclick=()=>{if(e.activeHint)e.triggerInteraction();else say('靠近门或灯具后可交互')}
 setInterval(()=>{let h=e.activeHint;by('use').classList.toggle('on',!!h);by('use').lastChild.textContent=h?.actionText||'交互'},300)
-sel.addEventListener('change',sync);sel.selectedIndex=1;e.teleportTo(e.teleports[1]);sync();say('左侧拖动行走　右侧滑动环顾')
+sel.addEventListener('change',sync);sync();say('左侧拖动行走　右侧滑动环顾')
 }
 window.openWalk=e=>{clearTimeout(timer);retry.hidden=true;tip.textContent="场景已就绪，请横放手机";
 document.querySelector('#status').hidden=true;wide.hidden=true
 let sel=tool.firstElementChild
+const page=new URLSearchParams(location.search).get("board")
+const idx=e.teleports.length
+e.teleports.push({id:'reader',label:'五号书院回廊',position:[-69,4.55,24],moveMode:'walk',yaw:-.74,pitch:-.07})
+const view=({'1':1,'2':0,'3':2,'4':idx,'5':6})[page]??(document.documentElement.classList.contains('touch')?1:0)
+
 e.teleports.forEach((t,i)=>sel.add(new Option(t.name||t.label||('地点 '+(i+1)),i)))
-sel.onchange=()=>{e.teleportTo(e.teleports[+sel.value]);sel.blur()}
+sel.selectedIndex=view;if(view===idx){e.teleportTo({...e.teleports[idx],moveMode:"fly"});e.setMoveMode("walk");e.player.position.set(-69,4.55,24);e.spawnPoint.copy(e.player.position)}else e.teleportTo(e.teleports[view]);document.documentElement.dataset.entry=e.teleports[view].id;sel.onchange=()=>{if(+sel.value===idx){e.teleportTo({...e.teleports[idx],moveMode:"fly"});e.setMoveMode("walk")}else e.teleportTo(e.teleports[+sel.value]);sel.blur()}
 if(document.documentElement.classList.contains('touch'))mobileWalk(e,sel)
 e.buildingRoot.traverse(t=>{if(/Quarry_Lake$|Waterfall_Foam$/.test(t.name))t.visible=false})
 }
